@@ -1,23 +1,22 @@
-
 pipeline {
     agent any
 
-    tools {
-        jdk 'jdk25'
-        maven 'maven3'
+    environment {
+        DOCKER_IMAGE = "abhilashm10/simple-calculator"
+        IMAGE_TAG = "build-${BUILD_NUMBER}"
     }
 
     stages {
-
-        stage('Git Checkout') {
+        stage('Checkout') {
             steps {
-                echo 'Fetching source code from GitHub'
-                checkout scm
+                git branch: 'main',
+                    url: 'https://github.com/AbhilashM06/jenkinsdocker.git'
             }
         }
 
-        stage('Maven Validation') {
+        stage('Application Build') {
             steps {
+<<<<<<< HEAD
                 dir('practice_test-main') {
                     echo 'Validating Maven Project'
                     bat 'mvn validate'
@@ -37,11 +36,23 @@ pipeline {
                     junit testResults: 'practice_test-main/target/surefire-reports/*.xml',
                           allowEmptyResults: true
                 }
+=======
+                echo 'Building Java application...'
+                bat 'mvn clean package'
             }
         }
 
-        stage('SonarQube Analysis') {
+        stage('Docker Image Build') {
             steps {
+                echo 'Building Docker image...'
+                bat 'docker build -t abhilashm10/simple-calculator:build-%BUILD_NUMBER% .'
+>>>>>>> da065ec (first commit)
+            }
+        }
+
+        stage('Docker Image Tagging') {
+            steps {
+<<<<<<< HEAD
                 dir('practice_test-main') {
                     echo 'Performing SonarQube Analysis'
 
@@ -49,24 +60,46 @@ pipeline {
                         bat 'mvn org.sonarsource.scanner.maven:sonar-maven-plugin:5.1.0.4751:sonar -Dsonar.projectKey=SimpleCalculator -Dsonar.projectName=SimpleCalculator'
                     }
                 }
+=======
+                bat '''
+                    docker tag %DOCKER_IMAGE%:%IMAGE_TAG% ^
+                        %DOCKER_IMAGE%:latest
+                '''
+>>>>>>> da065ec (first commit)
             }
         }
 
-        stage('Archive JAR') {
+        stage('Push to Docker Hub') {
             steps {
+<<<<<<< HEAD
                 archiveArtifacts artifacts: 'practice_test-main/target/*.jar',
                                  allowEmptyArchive: true
+=======
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-creds',
+                        usernameVariable: 'DOCKER_USERNAME',
+                        passwordVariable: 'DOCKER_PASSWORD'
+                    )
+                ]) {
+                    bat '''
+                        echo %DOCKER_PASSWORD%| docker login -u %DOCKER_USERNAME% --password-stdin
+                        docker push %DOCKER_IMAGE%:%IMAGE_TAG%
+                        docker push %DOCKER_IMAGE%:latest
+                        docker logout
+                    '''
+                }
+>>>>>>> da065ec (first commit)
             }
         }
     }
 
     post {
         success {
-            echo 'Build, JUnit and SonarQube Analysis Successful!'
+            echo 'Docker image successfully pushed to Docker Hub!'
         }
-
         failure {
-            echo 'Pipeline Failed. Check Console Output.'
+            echo 'Pipeline failed. Check the Jenkins console output.'
         }
     }
 }
