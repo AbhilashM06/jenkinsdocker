@@ -1,12 +1,19 @@
+
 pipeline {
     agent any
 
     environment {
-        DOCKER_IMAGE = "abhilashm10/simple-calculator"
+        DOCKER_IMAGE = 'abhilashm10/simple-calculator'
         IMAGE_TAG = "build-${BUILD_NUMBER}"
     }
 
+    tools {
+        jdk 'jdk25'
+        maven 'maven3'
+    }
+
     stages {
+
         stage('Checkout') {
             steps {
                 git branch: 'main',
@@ -14,9 +21,8 @@ pipeline {
             }
         }
 
-        stage('Application Build') {
+        stage('Maven Validation') {
             steps {
-<<<<<<< HEAD
                 dir('practice_test-main') {
                     echo 'Validating Maven Project'
                     bat 'mvn validate'
@@ -27,7 +33,7 @@ pipeline {
         stage('Build and Test') {
             steps {
                 dir('practice_test-main') {
-                    echo 'Compiling and Running JUnit Tests'
+                    echo 'Building Java application and running tests'
                     bat 'mvn clean package'
                 }
             }
@@ -36,23 +42,11 @@ pipeline {
                     junit testResults: 'practice_test-main/target/surefire-reports/*.xml',
                           allowEmptyResults: true
                 }
-=======
-                echo 'Building Java application...'
-                bat 'mvn clean package'
             }
         }
 
-        stage('Docker Image Build') {
+        stage('SonarQube Analysis') {
             steps {
-                echo 'Building Docker image...'
-                bat 'docker build -t abhilashm10/simple-calculator:build-%BUILD_NUMBER% .'
->>>>>>> da065ec (first commit)
-            }
-        }
-
-        stage('Docker Image Tagging') {
-            steps {
-<<<<<<< HEAD
                 dir('practice_test-main') {
                     echo 'Performing SonarQube Analysis'
 
@@ -60,21 +54,27 @@ pipeline {
                         bat 'mvn org.sonarsource.scanner.maven:sonar-maven-plugin:5.1.0.4751:sonar -Dsonar.projectKey=SimpleCalculator -Dsonar.projectName=SimpleCalculator'
                     }
                 }
-=======
-                bat '''
-                    docker tag %DOCKER_IMAGE%:%IMAGE_TAG% ^
-                        %DOCKER_IMAGE%:latest
-                '''
->>>>>>> da065ec (first commit)
+            }
+        }
+
+        stage('Docker Image Build') {
+            steps {
+                dir('practice_test-main') {
+                    echo 'Building Docker image'
+                    bat 'docker build -t %DOCKER_IMAGE%:%IMAGE_TAG% .'
+                }
+            }
+        }
+
+        stage('Docker Image Tagging') {
+            steps {
+                echo 'Tagging Docker image as latest'
+                bat 'docker tag %DOCKER_IMAGE%:%IMAGE_TAG% %DOCKER_IMAGE%:latest'
             }
         }
 
         stage('Push to Docker Hub') {
             steps {
-<<<<<<< HEAD
-                archiveArtifacts artifacts: 'practice_test-main/target/*.jar',
-                                 allowEmptyArchive: true
-=======
                 withCredentials([
                     usernamePassword(
                         credentialsId: 'dockerhub-creds',
@@ -83,20 +83,26 @@ pipeline {
                     )
                 ]) {
                     bat '''
-                        echo %DOCKER_PASSWORD%| docker login -u %DOCKER_USERNAME% --password-stdin
+                        echo %DOCKER_PASSWORD% | docker login -u %DOCKER_USERNAME% --password-stdin
                         docker push %DOCKER_IMAGE%:%IMAGE_TAG%
                         docker push %DOCKER_IMAGE%:latest
                         docker logout
                     '''
                 }
->>>>>>> da065ec (first commit)
+            }
+        }
+
+        stage('Archive JAR') {
+            steps {
+                archiveArtifacts artifacts: 'practice_test-main/target/*.jar',
+                                 allowEmptyArchive: true
             }
         }
     }
 
     post {
         success {
-            echo 'Docker image successfully pushed to Docker Hub!'
+            echo 'Maven, SonarQube and Docker pipeline completed successfully!'
         }
         failure {
             echo 'Pipeline failed. Check the Jenkins console output.'
